@@ -1,27 +1,27 @@
-# .mktpm ফরম্যাট স্পেসিফিকেশন (Mukto Punctuation BN, format v1)
+# .mktpm Format Specification (Mukto Punctuation BN, format v1)
 
-`punct_bn.mktpm` — বাংলা পাংচুয়েশন মডেলের একটাই স্বয়ংসম্পূর্ণ ফাইল (vocab + int8 ওজন + সেটিংস)।
-যেকোনো অ্যাপ এই স্পেসিফিকেশন ধরে ফাইলটি পড়ে নিজে inference চালাতে পারবে; PyTorch লাগবে না।
+`punct_bn.mktpm` is a single self-contained file for the Bangla punctuation model (vocab + int8 weights + settings).
+Any app can read the file following this specification and run inference itself; PyTorch is not required.
 
-## মডেলের গঠন (বর্তমান BN ফাইলের মান)
+## Model architecture (values in the current BN file)
 
-- Token-classification BiLSTM: প্রতি শব্দে একটি লেবেল — কোন চিহ্ন বসবে শব্দটার **পরে**
-- লেবেল ক্রম: `0=O` (কিছু না), `1=,` (কমা), `2=।` (দাঁড়ি), `3=?`, `4=!`
-- vocab 20,002 (`0=<PAD>`, `1=<UNK>`), embedding 64, LSTM hidden 128 (দুই দিক), input 80 = 64 + 16
-- Pause ফিচার: শব্দের **পরের** বিরতি (সেকেন্ড) → 4 ফিচার → Linear(4→16) + ReLU, embedding-এর সাথে concat
-- শেষে Linear(256→5) logits; রক্ষণশীল logit bias যোগ করে argmax:
-  `O 0.0, কমা -1.5, দাঁড়ি -1.0, প্রশ্ন -1.5, বিস্ময় -4.0` (মান ফাইলের ভেতর থেকেই পড়তে হবে; সংস্করণভেদে বদলাতে পারে) (বিস্ময় কার্যত বন্ধ — ভুল বসানোর চেয়ে না বসানো)
-- Dropout inference-এ নেই (identity)
+- Token-classification BiLSTM: one label per word — which punctuation mark goes **after** the word
+- Label order: `0=O` (nothing), `1=,` (comma), `2=।` (dari), `3=?`, `4=!`
+- vocab 20,002 (`0=<PAD>`, `1=<UNK>`), embedding 64, LSTM hidden 128 (both directions), input 80 = 64 + 16
+- Pause feature: the pause **after** the word (in seconds) → 4 features → Linear(4→16) + ReLU, concatenated with the embedding
+- Finally Linear(256→5) logits; argmax after adding the conservative logit bias:
+  `O 0.0, comma -1.5, dari -1.0, question -1.5, exclamation -4.0` (read the values from inside the file; they may change between versions) (exclamation is effectively off — not placing a mark is better than placing a wrong one)
+- No dropout at inference (identity)
 
-## বাইনারি লেআউট
+## Binary layout
 
-সব সংখ্যা **little-endian**। ক্রম হুবহু নিচের মতো:
+All numbers are **little-endian**. The order is exactly as below:
 
-| অংশ | টাইপ | বিবরণ |
+| Field | Type | Description |
 |---|---|---|
 | magic | 5 byte ASCII | `MKTPM` |
 | format_version | u8 | `1` |
-| flags | u8 | bit0 = pause ফিচার আছে (`1`) |
+| flags | u8 | bit0 = pause feature present (`1`) |
 | reserved | u8 | `0` |
 | vocab_size | u32 | 20002 |
 | emb_dim | u32 | 64 |
@@ -31,32 +31,32 @@
 | pause_hidden | u32 | 16 |
 | input_dim | u32 | 80 (= emb_dim + pause_hidden) |
 | tensor_count | u32 | 13 |
-| model_version | u32 | বর্তমান ফাইলে 5 (মডেল আপডেটে বাড়বে; format_version আলাদা) |
-| logit_bias | 5×f32 | লেবেল ক্রমে, উপরের মান |
-| pause_thresholds | 2×f32 | `0.12, 0.45` সেকেন্ড |
-| labels | প্রতি লেবেল: u8 byte-length + UTF-8 | `O , । ? !` |
+| model_version | u32 | 5 in the current file (increases with model updates; format_version is separate) |
+| logit_bias | 5×f32 | in label order, values above |
+| pause_thresholds | 2×f32 | `0.12, 0.45` seconds |
+| labels | per label: u8 byte-length + UTF-8 | `O , । ? !` |
 | vocab_count | u32 | = vocab_size |
-| vocab | প্রতি শব্দ: u16 byte-length + UTF-8 | index ক্রমে; 0=`<PAD>`, 1=`<UNK>` |
-| tensors | tensor_count-টা রেকর্ড (নিচে) | নির্দিষ্ট ক্রমে |
-| crc32 | u32 | আগের সব byte-এর CRC32 (IEEE, Kotlin `java.util.zip.CRC32`) |
+| vocab | per word: u16 byte-length + UTF-8 | in index order; 0=`<PAD>`, 1=`<UNK>` |
+| tensors | tensor_count records (below) | in a fixed order |
+| crc32 | u32 | CRC32 of all preceding bytes (IEEE, Kotlin `java.util.zip.CRC32`) |
 
-### Tensor রেকর্ড
+### Tensor record
 
-| ক্ষেত্র | টাইপ | বিবরণ |
+| Field | Type | Description |
 |---|---|---|
 | name_len | u8 | |
-| name | ASCII | নিচের তালিকার নাম |
+| name | ASCII | name from the list below |
 | dtype | u8 | `1`=int8, `2`=float32 |
-| ndim | u8 | 1 বা 2 |
-| dims | ndim×u32 | row-major আকার |
-| scale | f32 | int8 হলে dequantize গুণক; float32 হলে `1.0` |
-| byte_len | u32 | ডাটার byte সংখ্যা |
-| data | byte_len byte | row-major; int8 signed byte, float32 LE |
+| ndim | u8 | 1 or 2 |
+| dims | ndim×u32 | row-major shape |
+| scale | f32 | dequantization multiplier for int8; `1.0` for float32 |
+| byte_len | u32 | number of data bytes |
+| data | byte_len bytes | row-major; int8 signed byte, float32 LE |
 
-Dequantize: `value = int8_value × scale` (per-tensor symmetric, zero-point নেই)।
-ছোট bias tensor (`pause_mlp.0.bias`, `fc.bias`) float32-তে আছে, বাকি সব int8।
+Dequantize: `value = int8_value × scale` (per-tensor symmetric, no zero-point).
+The small bias tensors (`pause_mlp.0.bias`, `fc.bias`) are float32; everything else is int8.
 
-### Tensor তালিকা (ক্রম ও আকার, বর্তমান BN ফাইল)
+### Tensor list (order and shapes, current BN file)
 
 ```
 emb.weight                    [20002, 64]   int8
@@ -74,36 +74,36 @@ fc.weight                     [5, 256]      int8
 fc.bias                       [5]           float32
 ```
 
-## Inference (হুবহু এই হিসাব)
+## Inference (exactly this computation)
 
-1. **শব্দ ভাগ**: ASR লেখা whitespace দিয়ে ভাগ। প্রতি শব্দের শেষের বিদ্যমান চিহ্ন
-   (`।,?!.` ইত্যাদি) ও প্রান্তের উদ্ধৃতি/বন্ধনী ছেঁটে lookup-শব্দ বানাও
-   (STRIP সেট: `।,?!.:;ঃ"'‘’“”()[]-–—`)।
-   মূল শব্দটা রেন্ডারের জন্য রেখে দাও; মডেল শুধু চিহ্ন ঠিক করে, শব্দ বদলায় না।
-   vocab-এ না থাকলে index `1` (`<UNK>`)।
-2. **Pause ফিচার** (শব্দের পরের বিরতি `p` সেকেন্ড; না জানা থাকলে `p=0`):
+1. **Tokenize**: split the ASR text on whitespace. For each word, strip existing trailing punctuation
+   (`।,?!.` etc.) and surrounding quotes/brackets to make the lookup word
+   (STRIP set: `।,?!.:;ঃ"'‘’“”()[]-–—`).
+   Keep the original word for rendering; the model only decides punctuation, it does not change words.
+   If the word is not in the vocab, use index `1` (`<UNK>`).
+2. **Pause feature** (pause after the word, `p` seconds; use `p=0` if unknown):
    ```
    [ ln(1 + p*10) / 3,  p < 0.12 ? 1 : 0,  0.12 <= p < 0.45 ? 1 : 0,  p >= 0.45 ? 1 : 0 ]
    ```
-   শেষ শব্দের বিরতি সাধারণত বড় (বাক্য শেষ) বা 0 — দুটোতেই মডেল ট্রেইন করা (pause dropout)।
-3. **Input**: `x_t = concat(emb[word], relu(pause_mlp_weight · pause_feat + pause_mlp_bias))` (80 মাত্রা)
-4. **BiLSTM** (PyTorch gate ক্রম **i, f, g, o**; প্রতি দিক আলাদা ওজন, reverse দিক উল্টো ক্রমে চালিয়ে আবার সাজাও):
+   The last word's pause is usually large (end of sentence) or 0 — the model was trained for both (pause dropout).
+3. **Input**: `x_t = concat(emb[word], relu(pause_mlp_weight · pause_feat + pause_mlp_bias))` (80 dimensions)
+4. **BiLSTM** (PyTorch gate order **i, f, g, o**; separate weights per direction, run the reverse direction in reverse order and realign):
    ```
    gates = W_ih·x_t + b_ih + W_hh·h + b_hh        (512)
    i = sigmoid(gates[0:128]);  f = sigmoid(gates[128:256])
    g = tanh(gates[256:384]);   o = sigmoid(gates[384:512])
-   c = f*c + i*g;              h = o*tanh(c)        (শুরুতে h=c=0)
+   c = f*c + i*g;              h = o*tanh(c)        (h=c=0 initially)
    ```
 5. **Logits**: `fc_weight · concat(h_fwd, h_rev) + fc_bias + logit_bias` → argmax
-   (tie হলে ছোট index)। লেবেল `O` হলে কিছু না, নাহলে মূল শব্দের পরে চিহ্নটা বসাও।
-6. শব্দগুলো space দিয়ে জোড়া দাও।
+   (smaller index wins ties). If the label is `O`, add nothing; otherwise place the mark after the original word.
+6. Join the words with spaces.
 
-এই হিসাব ঠিকভাবে বাস্তবায়ন করলে ফাইলের ভেতরের ওজন ও bias অনুযায়ী লেবেল পাওয়া যাবে।
+Implementing this computation correctly yields the labels given by the weights and biases inside the file.
 
-## সতর্কতা
+## Caveats
 
-- বিরতির বণ্টন ট্রেইনে সিনথেটিক ছিল; আসল ASR বিরতি (word timestamp/VAD) দিয়ে যাচাই বাকি।
-  বিরতি না পেলে `p=0` দিলেও মডেল কাজ করে (fallback), তবে কমা দুর্বল হবে।
-- ডাউনলোডের পর README-তে দেওয়া SHA-256 মিলিয়ে নেবে, ফাইলের ভেতরের CRC32-ও যাচাই করবে।
-- মডেল আপডেট হলে `model_version` বাড়বে, একই ফরম্যাটে নতুন ফাইল আসবে।
-- ডাটা কৃতিত্ব: Mozilla Common Voice বাংলা (CC0) + AI4Bharat Sangraha (CC BY 4.0)।
+- The pause distribution in training was synthetic; validation with real ASR pauses (word timestamps/VAD) is still pending.
+  If no pause is available, the model still works with `p=0` (fallback), but commas will be weaker.
+- After downloading, verify the SHA-256 given in the README, and also check the CRC32 inside the file.
+- When the model is updated, `model_version` will increase and a new file will arrive in the same format.
+- Data credits: Mozilla Common Voice Bangla (CC0) + AI4Bharat Sangraha (CC BY 4.0).
