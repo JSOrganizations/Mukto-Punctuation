@@ -2,7 +2,7 @@
   "models": {
     "punct_bn": {
       "version": 7,
-      "url": "https://huggingface.co/JSOrganization/Mukto-Punctuation/resolve/main/punct_bn_v7c.mktpm",
+      "url": "https://huggingface.co/JSOrganization/Mukto-Punctuation/resolve/main/v7c/punct_bn_v7c.mktpm",
       "size": 4920171,
       "sha256": "e5df7d29f2eb66eeb7d3649bd8afbb31e0861209e46b1d299d9e9592e2615abe"
     }
