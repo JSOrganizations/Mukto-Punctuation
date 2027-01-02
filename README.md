@@ -10,39 +10,43 @@ tags:
 
 # Mukto Punctuation BN
 
-Mukto Punctuation BN is the Bengali (BN) model of Mukto Punctuation. It adds Bengali punctuation — danda (।), comma (,), and question mark (?) — to unpunctuated Bengali text, especially speech-recognition output where the words arrive but the punctuation does not.
+Mukto Punctuation BN is the Bengali (BN) model of Mukto Punctuation. It adds Bengali punctuation — danda (।), comma (,), question mark (?) and exclamation mark (!) — to unpunctuated Bengali text, especially speech-recognition output where the words arrive but the punctuation does not.
 
-The model only fixes punctuation; it never changes the words. It is precision-first: leaving a mark out is preferred over placing a wrong one. Exclamation marks (!) are effectively not placed.
+The model only fixes punctuation; it never changes the words. It is precision-first: leaving a mark out is preferred over placing a wrong one.
 
 ## Example
 
 Input:
 
 ```text
-ভাই আমি এখন রাস্তায় আছি জ্যামে আটকা পড়েছি দশ মিনিট লাগবে পৌঁছাতে তুমি একটু অপেক্ষা করো আর ফাইলটা মেইলে পাঠিয়ে দাও আমি বাসায় গিয়ে চেক করব
+বাহ কী সুন্দর দৃশ্য
+হায় হায় এটা কী হয়ে গেল
 ```
 
 Output:
 
 ```text
-ভাই, আমি এখন রাস্তায় আছি জ্যামে আটকা পড়েছি। দশ মিনিট লাগবে পৌঁছাতে। তুমি একটু অপেক্ষা করো আর ফাইলটা মেইলে পাঠিয়ে দাও। আমি বাসায় গিয়ে চেক করব।
+বাহ কী সুন্দর দৃশ্য!
+হায় হায় এটা কী হয়ে গেল!
 ```
 
 ## Model details
 
 - **Name:** Mukto Punctuation BN
-- **Version:** 7 (`model_version` inside the file)
-- **Current file:** `v7c/punct_bn_v7c.mktpm` — this is the version `models.json` points to
-- **Size:** 4,920,171 bytes (~4.69 MB)
-- **SHA-256:** `e5df7d29f2eb66eeb7d3649bd8afbb31e0861209e46b1d299d9e9592e2615abe`
+- **Version:** v7d (`model_version` 8 inside the file)
+- **Current file:** `v7d/punct_bn_v7d.mktpm`
+- **Size:** 4,992,409 bytes (~4.99 MB)
+- **SHA-256:** `416bf9e2197986aaea035b81c69589a4266de67dc846a209ad736b43339296b5`
 - **Format:** `.mktpm` (Mukto Punctuation Model) — a single self-contained file holding the vocabulary, int8 weights, and settings together. The full format specification is in `MKTPM_FORMAT.md`, so any app can read the file and run inference itself.
-- **ONNX version:** The same model is also provided as `v7c/punct_bn_v7c.onnx` (15,984,734 bytes) with `v7c/vocab_7c.json`. Inputs are `word_ids` [batch, seq] and `pause_features` [batch, seq, 4] (for a pause of p seconds: `[ln(1+p*10)/3, p<0.12, 0.12<=p<0.45, p>=0.45]`; use p=0 when unknown). The output is `logits` [batch, seq, 5] with label order `O , । ? !`. The conservative bias is already baked in, so a plain argmax is all you need.
-- **Architecture:** Token-classification BiLSTM (vocabulary 40,000 words, hidden 384), about 4.9M parameters. It decides which mark, if any, follows each word.
+- **ONNX version:** The same model is also provided as `v7d/punct_bn_v7d.onnx` (4,100,115 bytes, SHA-256 `ac35feb7fd1fbc3cc6e57f4f87900c2dacc7cd0488c32cef6da4e7b1df1946bd`). Inputs are `word_ids` [batch, seq] and `pause_features` [batch, seq, 4] (for a pause of p seconds: `[ln(1+p*10)/3, p<0.12, 0.12<=p<0.45, p>=0.45]`; use p=0 when unknown). The output is `logits` [batch, seq, 5] with label order `O , । ? !`. The conservative bias is already baked in, so a plain argmax is all you need.
+- **Release fingerprint:** `cd9ef7bf16e71a1f197d77dee46600d6aba6db0e3af915e111f14aff9c0c745b`
+- **Architecture:** Token-classification BiLSTM (vocabulary 40,000 words, hidden 384) with a built-in exclamation adapter. It decides which mark, if any, follows each word.
 - **Offline:** Runs fully on-device; no internet needed. If word-pause timing is available it uses it; otherwise it decides from the text alone.
 
 ## Other files in this repository
 
-- `v7b/` — punct_bn_v7b.mktpm, punct_bn_v7b.onnx, vocab_7b.json — the previous v7 build, kept for comparison. v7c improves question detection and conversational Bangla with fewer false punctuation marks.
+- `v7c/` — punct_bn_v7c.mktpm, punct_bn_v7c.onnx, vocab_7c.json — the previous release, kept for comparison and for apps still using `models.json`. v7d adds exclamation mark prediction while keeping the previous punctuation behaviour.
+- `v7b/` — punct_bn_v7b.mktpm, punct_bn_v7b.onnx, vocab_7b.json — an earlier v7 build, kept for comparison.
 - `v7a/` — punct_bn_v7a.mktpm, punct_bn_v7a.onnx, vocab_7a.json — an earlier alternate v7 build, kept for comparison.
 - `v5/` — punct_bn.mktpm, punct_bn.onnx, vocab.json — the earlier v5 model (1,959,956 bytes, vocabulary 20,002, hidden 128), kept as a lighter fallback.
 
@@ -69,4 +73,4 @@ Mukto Punctuation BN is made by JS Organization.
 
 ## বাংলায়
 
-Mukto Punctuation BN চিহ্নহীন বাংলা লেখায় দাঁড়ি (।), কমা (,) আর প্রশ্নবোধক (?) বসায় — বিশেষ করে ভয়েস টাইপিংয়ের আউটপুটের জন্য। বর্তমান সংস্করণ v7, আকার ~4.69 MB, মডেলটি পুরোপুরি অফলাইনে ডিভাইসেই চলে, আর Apache 2.0 লাইসেন্সে প্রকাশিত। JS Organization-এর তৈরি।
+Mukto Punctuation BN চিহ্নহীন বাংলা লেখায় দাঁড়ি (।), কমা (,), প্রশ্নবোধক (?) আর বিস্ময় চিহ্ন (!) বসায় — বিশেষ করে ভয়েস টাইপিংয়ের আউটপুটের জন্য। বর্তমান সংস্করণ v7d, আকার ~4.99 MB, মডেলটি পুরোপুরি অফলাইনে ডিভাইসেই চলে, আর Apache 2.0 লাইসেন্সে প্রকাশিত। JS Organization-এর তৈরি।

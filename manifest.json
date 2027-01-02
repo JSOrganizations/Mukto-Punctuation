@@ -1,0 +1,10 @@
+{
+  "models": {
+    "punct_bn": {
+      "version": 8,
+      "url": "https://huggingface.co/JSOrganization/Mukto-Punctuation/resolve/main/v7d/punct_bn_v7d.mktpm",
+      "size": 4992409,
+      "sha256": "416bf9e2197986aaea035b81c69589a4266de67dc846a209ad736b43339296b5"
+    }
+  }
+}
