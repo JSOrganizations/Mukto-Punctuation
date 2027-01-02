@@ -41,6 +41,16 @@ Output:
 - **Architecture:** Token-classification BiLSTM (vocabulary 40,000 words, hidden 384) with a built-in exclamation adapter. It decides which mark, if any, follows each word.
 - **Offline:** Runs fully on-device; no internet needed. If word-pause timing is available it uses it; otherwise it decides from the text alone.
 
+## Versions
+
+| Version | Size | Vocab | Marks | Punctuation | Best for |
+|---|---|---|---|---|---|
+| v5 | 1.96 MB | 20,002 | 3 | , । ? | Lightest |
+| v7a | 4.92 MB | 40,000 | 3 | , । ? | Kept for comparison |
+| v7b | 4.92 MB | 40,000 | 3 | , । ? | Kept for comparison |
+| v7c | 4.92 MB | 40,000 | 3 | , । ? | Previous stable |
+| **v7d ⭐** | **4.99 MB** | **40,000** | **4** | **, । ? !** | **Best overall — recommended** |
+
 ## Other files in this repository
 
 - `v7c/` — punct_bn_v7c.mktpm, punct_bn_v7c.onnx, vocab_7c.json — the previous release, kept for comparison and for apps still using `models.json`. v7d adds exclamation mark prediction while keeping the previous punctuation behaviour.
